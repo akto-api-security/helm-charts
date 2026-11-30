@@ -35,12 +35,16 @@ testing:
       miniTestingTaskTimeoutSeconds: 300
       wsReplyQuietMs: "15000"
       wsTestReplyQuietMs: "15000"
+      # "true": WebSocket tests of one collection run in parallel (up to the run's concurrency); only if the server keeps each connection private
+      wsAllowParallelTests: "false"
+      # "false": normal WebSocket tests take only the first reply frame
+      wsCollectReplies: "true"
       # Seconds a RUNNING test run can go without progress before another module restarts it. Keep below 1200.
       trrsReclaimAfterSeconds: "300"
 
     image:
       repository: public.ecr.aws/aktosecurity/akto-api-security-mini-testing
-      tag: 1.76.6_local
+      tag: 1.76.7_local
     imagePullPolicy: Always
     resources:
       requests:

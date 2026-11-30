@@ -196,6 +196,10 @@ spec:
           value: {{ quote .Values.testing.aktoApiSecurityTesting.env.wsReplyQuietMs }}
         - name: AKTO_WS_TEST_REPLY_QUIET_MS
           value: {{ quote .Values.testing.aktoApiSecurityTesting.env.wsTestReplyQuietMs }}
+        - name: AKTO_WS_ALLOW_PARALLEL_TESTS
+          value: {{ quote .Values.testing.aktoApiSecurityTesting.env.wsAllowParallelTests }}
+        - name: AKTO_WS_COLLECT_REPLIES
+          value: {{ quote .Values.testing.aktoApiSecurityTesting.env.wsCollectReplies }}
         - name: TRRS_RECLAIM_AFTER_SECONDS
           value: {{ quote .Values.testing.aktoApiSecurityTesting.env.trrsReclaimAfterSeconds }}
         - name: PROXY_URI
