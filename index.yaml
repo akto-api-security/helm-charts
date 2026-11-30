@@ -4472,6 +4472,28 @@ entries:
     version: 0.7.22
   akto-mini-testing:
   - apiVersion: v2
+    appVersion: 1.47.6
+    created: "2026-11-30T11:16:05.719388062Z"
+    description: Helm chart for installing Akto hybrid testing
+    digest: d5cc5fb1c4722f1963027a72d15bf99b7e862c40fe8789cfde28e88e13e82b29
+    home: https://www.akto.io
+    icon: https://akto-setup.s3.amazonaws.com/templates/128x128.png
+    keywords:
+    - akto
+    - api
+    - api security
+    - dast
+    maintainers:
+    - email: ankush@akto.io
+      name: Ankush Jain
+    name: akto-mini-testing
+    sources:
+    - https://github.com/akto-api-security/helm-charts/tree/master/charts/mini-testing
+    type: application
+    urls:
+    - https://github.com/akto-api-security/helm-charts/releases/download/akto-mini-testing-1.47.6/akto-mini-testing-1.47.6.tgz
+    version: 1.47.6
+  - apiVersion: v2
     appVersion: 1.47.5
     created: "2026-11-25T06:04:52.162969723Z"
     description: Helm chart for installing Akto hybrid testing
@@ -7274,4 +7296,4 @@ entries:
     urls:
     - https://github.com/akto-api-security/helm-charts/releases/download/grafana-cloud-setup-0.1.0/grafana-cloud-setup-0.1.0.tgz
     version: 0.1.0
-generated: "2026-11-27T10:46:43.595414539Z"
+generated: "2026-11-30T11:16:05.720077317Z"
