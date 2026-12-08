@@ -96,6 +96,5 @@ spec:
           hostPath:
             path: {{ .Values.volumes.host.hostPath }}
         - name: state
-          hostPath:
-            path: {{ .Values.volumes.state.hostPath }}
-            type: DirectoryOrCreate
+          emptyDir:
+            sizeLimit: {{ .Values.volumes.state.sizeLimit }}

@@ -56,11 +56,10 @@ volumes:
     hostPath: /sys/kernel
   host:
     hostPath: /
-  # Node-local directory for the collector's saved env file (dashboard env updates + config cursor).
-  # A hostPath, so it survives container restarts (OOM kills), pod replacement and node reboots, and every
-  # collector pod on the same node shares it. It is lost only if the node itself is replaced.
+  # Per-pod emptyDir for the collector's saved env file (dashboard env updates), so it survives
+  # container restarts such as kernel OOM kills. Holds one small file; on node disk, not memory.
   state:
-    hostPath: /var/lib/akto-ebpf
+    sizeLimit: 10Mi
 
 volumeMounts:
   libModules:
