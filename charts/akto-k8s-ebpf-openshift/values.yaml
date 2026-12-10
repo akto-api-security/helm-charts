@@ -3,7 +3,7 @@ daemonset:
 
 image:
   repository: public.ecr.aws/aktosecurity/mirror-api-logging
-  tag: k8s_ebpf_core_imp
+  tag: k8s_ebpf_core_v29
   pullPolicy: Always
 
 hostNetwork: true
@@ -87,7 +87,7 @@ securityContext:
 resources:
   limits:
     cpu: 500m
-    memory: 1Gi
+    memory: 2Gi
   requests:
     cpu: 50m
     memory: 50Mi
