@@ -2,8 +2,8 @@ apiVersion: v2
 name: akto-k8s-ebpf-openshift
 description: Akto eBPF DaemonSet for OpenShift (configurable SCC, hostNetwork, BTF + host /proc mounts)
 type: application
-version: 0.1.1
-appVersion: "0.1.1"
+version: 0.1.2
+appVersion: "0.1.2"
 keywords:
   - akto
   - openshift
