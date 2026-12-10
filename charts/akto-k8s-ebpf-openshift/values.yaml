@@ -37,8 +37,7 @@ rbac:
 
 # Cluster-scoped SecurityContextConstraints (OpenShift only). Requires cluster-admin install.
 # Defaults: minimal SCC verified on ARO for mirror-api-logging:k8s_ebpf_core_imp (hostNetwork + hostPath
-# + BPF/PERFMON/SYS_PTRACE; no SYS_ADMIN; no host PID/IPC; no privileged SCC). k8s_ebpf_core_v29 runs with
-# the same capabilities (verified on AKS with scc.create=false).
+# + BPF/PERFMON/SYS_PTRACE; no SYS_ADMIN; no host PID/IPC; no privileged SCC).
 # Tighten further with examples/scc-profiles/*.yaml; override scc.name if you need a fixed resource name.
 scc:
   create: true
@@ -85,9 +84,6 @@ securityContext:
       - PERFMON
       - SYS_PTRACE
 
-# k8s_ebpf_core_v28+ allocates its BPF ring buffers up front (~1.2Gi steady state per node,
-# independent of CPU count). On kernels that charge BPF map memory to the container's cgroup
-# (5.11+), a 1Gi limit makes the BPF load fail with "map create: cannot allocate memory".
 resources:
   limits:
     cpu: 500m
