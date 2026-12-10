@@ -2619,6 +2619,29 @@ entries:
     version: 0.1.0
   akto-k8s-ebpf-openshift:
   - apiVersion: v2
+    appVersion: 0.1.2
+    created: "2026-12-10T10:48:24.831535746Z"
+    description: Akto eBPF DaemonSet for OpenShift (configurable SCC, hostNetwork,
+      BTF + host /proc mounts)
+    digest: 4abd2389cfbd6ee3cd0cab833b26d230c101d14ebdfb0d3686e11b509ca010e1
+    home: https://www.akto.io
+    keywords:
+    - akto
+    - openshift
+    - scc
+    - ebpf
+    - security
+    maintainers:
+    - name: Akto
+      url: https://www.akto.io
+    name: akto-k8s-ebpf-openshift
+    sources:
+    - https://github.com/akto-api-security/helm-charts
+    type: application
+    urls:
+    - https://github.com/akto-api-security/helm-charts/releases/download/akto-k8s-ebpf-openshift-0.1.2/akto-k8s-ebpf-openshift-0.1.2.tgz
+    version: 0.1.2
+  - apiVersion: v2
     appVersion: 0.1.1
     created: "2026-04-20T10:48:51.587589212Z"
     description: Akto eBPF DaemonSet for OpenShift (configurable SCC, hostNetwork,
@@ -7362,4 +7385,4 @@ entries:
     urls:
     - https://github.com/akto-api-security/helm-charts/releases/download/grafana-cloud-setup-0.1.0/grafana-cloud-setup-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-10T05:04:15.28125594Z"
+generated: "2026-12-10T10:48:24.831844955Z"
