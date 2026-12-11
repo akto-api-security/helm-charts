@@ -56,6 +56,10 @@ volumes:
     hostPath: /sys/kernel
   host:
     hostPath: /
+  # Per-pod emptyDir for the collector's saved env file (dashboard env updates), so it survives
+  # container restarts such as kernel OOM kills. Holds one small file; on node disk, not memory.
+  state:
+    sizeLimit: 10Mi
 
 volumeMounts:
   libModules:
@@ -67,3 +71,6 @@ volumeMounts:
   host:
     mountPath: /host
     readOnly: true
+  # The collector writes its env file here when this directory exists (otherwise /ebpf/.env)
+  state:
+    mountPath: /ebpf/state

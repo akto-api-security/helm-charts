@@ -83,6 +83,8 @@ spec:
           - name: host
             mountPath: {{ .Values.volumeMounts.host.mountPath }}
             readOnly: {{ .Values.volumeMounts.host.readOnly }}
+          - name: state
+            mountPath: {{ .Values.volumeMounts.state.mountPath }}
       volumes:
         - name: sys-kernel
           hostPath:
@@ -93,3 +95,6 @@ spec:
         - name: host
           hostPath:
             path: {{ .Values.volumes.host.hostPath }}
+        - name: state
+          emptyDir:
+            sizeLimit: {{ .Values.volumes.state.sizeLimit }}
