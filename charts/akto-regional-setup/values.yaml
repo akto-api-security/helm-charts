@@ -504,7 +504,7 @@ dataIngestion:
 guardrailsService:
   image:
     repository: aktosecurity/guardrails-service
-    tag: "2.43.9"
+    tag: "2.44.5"
     pullPolicy: Always
 
   env:
@@ -639,7 +639,7 @@ agentGuard:
 
   image:
     repository: aktosecurity/akto-agent-guard-worker
-    tag: "1.4.1"
+    tag: "1.5.0"
     pullPolicy: Always
 
   service:
@@ -653,6 +653,8 @@ agentGuard:
     # "abcd" template stay on JSON. "json" forces the full JSON verdict
     # everywhere; blank leaves each model's own responseFormat in charge.
     scannerResponseFormat: "abcd"
+    # Input-side PromptInjection rules. Set to "v1" to use the previous rules.
+    promptInjectionPromptVersion: "v2"
 
     # Model-provider config - base URLs, deployment/model names, GCP
     # project/location/endpoint identifiers, dedicated-DNS hosts, and the
@@ -778,7 +780,7 @@ anonymizer:
 
   image:
     repository: aktosecurity/akto-agent-guard-anonymizer
-    tag: "1.4.1"
+    tag: "1.5.0"
     pullPolicy: Always
 
   service:
@@ -831,7 +833,7 @@ embedder:
 
   image:
     repository: aktosecurity/akto-agent-guard-embedder
-    tag: "1.4.1"
+    tag: "1.5.0"
     pullPolicy: Always
 
   service:

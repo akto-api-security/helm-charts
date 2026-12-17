@@ -279,6 +279,7 @@ match, or clear it, before installing:
 | `guardrailsService.env.fileValidationEnabled` | `"true"` | File and image guardrails (`/api/validate/file`). Images need an image-capable `FINAL_ARBITER` |
 | `guardrailsService.kafka.enabled` | `true` | Auto-targets mini-runtime's broker unless `guardrailsKafka.enabled` |
 | `agentGuard.enabled` | `true` | |
+| `agentGuard.env.promptInjectionPromptVersion` | `"v2"` | Sets `PROMPT_INJECTION_PROMPT_VERSION` on the worker for input scans. Set to `"v1"` to restore the previous rules. |
 | `anonymizer.enabled` | `true` | |
 | `embedder.enabled` | `true` | Semantic cache - needed together with `guardrailsRedis.enabled` |
 | `guardrailsRedis.enabled` | `true` | Bundled redis-stack-server for the semantic cache |

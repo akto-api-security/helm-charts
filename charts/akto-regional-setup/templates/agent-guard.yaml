@@ -69,6 +69,10 @@ spec:
         - name: SCANNER_RESPONSE_FORMAT
           value: {{ quote . }}
         {{- end }}
+        {{- with .Values.agentGuard.env.promptInjectionPromptVersion }}
+        - name: PROMPT_INJECTION_PROMPT_VERSION
+          value: {{ quote . }}
+        {{- end }}
         {{- include "akto-regional-setup.agentGuard.secretEnv" . | nindent 8 }}
         {{- include "akto-regional-setup.agentGuard.providerEnv" . | nindent 8 }}
         {{- include "akto-regional-setup.probes" (list .Values.agentGuard .Values.agentGuard.service.targetPort) | nindent 8 }}
