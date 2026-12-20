@@ -512,6 +512,9 @@ guardrailsService:
     nhiScanIntervalMin: "30"
     scanTimeoutSec: "40"
     guardrailsValidationTimeoutMs: "40000"
+    localizationEnabled: "false"
+    # Enable session validation and use the previous user prompt for tool localization.
+    sessionEnabled: "false"
     guardrailsSkipPaths: ""
     logLevel: info
     # Semantic cache - fail-open, stays off until wired to a Redis. Set
@@ -789,6 +792,7 @@ anonymizer:
 
   env:
     spacyModel: "en_core_web_sm"
+    multilingualEnabled: "false"
 
   # The image runs 4 uvicorn workers (ANONYMIZER_WORKERS=4); a 2-CPU limit
   # throttles them under load. Keep the CPU limit >= the worker count.
