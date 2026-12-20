@@ -39,6 +39,8 @@ spec:
           value: {{ quote .Values.anonymizer.service.targetPort }}
         - name: SPACY_MODEL
           value: {{ quote .Values.anonymizer.env.spacyModel }}
+        - name: ANONYMIZER_MULTILINGUAL_ENABLED
+          value: {{ quote .Values.anonymizer.env.multilingualEnabled }}
         - name: KUBERNETES_CLUSTER_DOMAIN
           value: {{ quote .Values.global.kubernetesClusterDomain }}
         {{- include "akto-regional-setup.probes" (list .Values.anonymizer .Values.anonymizer.service.targetPort) | nindent 8 }}

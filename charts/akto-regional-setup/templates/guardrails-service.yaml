@@ -23,6 +23,10 @@ meaningless outside this file.
   value: {{ quote .Values.guardrailsService.env.scanTimeoutSec }}
 - name: GUARDRAILS_VALIDATION_TIMEOUT_MS
   value: {{ quote .Values.guardrailsService.env.guardrailsValidationTimeoutMs }}
+- name: GUARDRAILS_LOCALIZATION_ENABLED
+  value: {{ quote .Values.guardrailsService.env.localizationEnabled }}
+- name: SESSION_ENABLED
+  value: {{ quote .Values.guardrailsService.env.sessionEnabled }}
 {{- with .Values.guardrailsService.env.guardrailsSkipPaths }}
 - name: GUARDRAILS_SKIP_PATHS
   value: {{ quote . }}
