@@ -5599,6 +5599,29 @@ entries:
     version: 0.1.0
   akto-regional-setup:
   - apiVersion: v2
+    appVersion: 1.4.25
+    created: "2026-12-20T08:10:24.445329552Z"
+    description: Akto regional cloud - mini-runtime, threat client, data ingestion
+      and AI guardrails in a single chart
+    digest: e2d25d616a22cb4e2237658cbe641063d4825cd94614067031f747bfa159f1fc
+    home: https://www.akto.io
+    icon: https://akto-setup.s3.amazonaws.com/templates/128x128.png
+    keywords:
+    - akto
+    - api
+    - api security
+    - guardrails
+    maintainers:
+    - email: ankush@akto.io
+      name: Ankush Jain
+    name: akto-regional-setup
+    sources:
+    - https://github.com/akto-api-security/helm-charts/tree/master/charts/akto-regional-setup
+    type: application
+    urls:
+    - https://github.com/akto-api-security/helm-charts/releases/download/akto-regional-setup-1.4.25/akto-regional-setup-1.4.25.tgz
+    version: 1.4.25
+  - apiVersion: v2
     appVersion: 1.4.24
     created: "2026-12-17T11:00:49.447314005Z"
     description: Akto regional cloud - mini-runtime, threat client, data ingestion
@@ -7408,4 +7431,4 @@ entries:
     urls:
     - https://github.com/akto-api-security/helm-charts/releases/download/grafana-cloud-setup-0.1.0/grafana-cloud-setup-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-17T11:00:49.447926221Z"
+generated: "2026-12-20T08:10:24.445741643Z"
