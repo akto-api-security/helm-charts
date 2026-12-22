@@ -311,7 +311,7 @@ dashboard:
 
   image:
     repository: public.ecr.aws/aktosecurity/akto-api-security-dashboard
-    tag: "1.70.9"
+    tag: "1.80.4"
     pullPolicy: Always
 
   service:
