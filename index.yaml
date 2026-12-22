@@ -1010,6 +1010,29 @@ entries:
     version: 0.1.0
   akto-central-setup:
   - apiVersion: v2
+    appVersion: 1.2.7
+    created: "2026-12-22T03:20:58.972703908Z"
+    description: Akto central cloud - dashboard, database abstractor and threat backend
+      in a single chart
+    digest: 93463aa7031381c62d18cfebe8c705cbb992efe469769dacc445eb0a42cd705d
+    home: https://www.akto.io
+    icon: https://akto-setup.s3.amazonaws.com/templates/128x128.png
+    keywords:
+    - akto
+    - api
+    - api security
+    - dast
+    maintainers:
+    - email: ankush@akto.io
+      name: Ankush Jain
+    name: akto-central-setup
+    sources:
+    - https://github.com/akto-api-security/helm-charts/tree/master/charts/akto-central-setup
+    type: application
+    urls:
+    - https://github.com/akto-api-security/helm-charts/releases/download/akto-central-setup-1.2.7/akto-central-setup-1.2.7.tgz
+    version: 1.2.7
+  - apiVersion: v2
     appVersion: 1.2.6
     created: "2026-11-27T10:46:43.373273558Z"
     description: Akto central cloud - dashboard, database abstractor and threat backend
@@ -7431,4 +7454,4 @@ entries:
     urls:
     - https://github.com/akto-api-security/helm-charts/releases/download/grafana-cloud-setup-0.1.0/grafana-cloud-setup-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-20T08:10:24.445741643Z"
+generated: "2026-12-22T03:20:58.973279633Z"
