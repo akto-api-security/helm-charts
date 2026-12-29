@@ -79,6 +79,17 @@ global:
     secretProviderClass: akto-keyvault
     secretName: akto-secrets
 
+  # ---------------------------------------------------------------------------
+  # How containers receive the secrets above.
+  #   env   env vars filled from a secretKeyRef.
+  #   file  files under /etc/akto/secrets, with only their paths in env vars
+  #         (NAME_FILE). For clusters whose policy rejects secrets in env vars.
+  #         Needs image versions that read NAME_FILE - see the chart README.
+  # lambdaEgressProxy does not support file mode yet and keeps using env vars.
+  # ---------------------------------------------------------------------------
+  secrets:
+    mode: env
+
 serviceAccount:
   create: true
   name: ""

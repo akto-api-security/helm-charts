@@ -73,6 +73,30 @@ db.configs.insertOne({
 The threat backend verifies inbound JWTs with the public key; the dashboard
 signs outbound ones with the private key.
 
+## Secrets as files instead of env vars
+
+Some clusters run an admission policy (Gatekeeper, Kyverno) that rejects
+secrets in environment variables. For those:
+
+```bash
+--set global.secrets.mode=file
+```
+
+Each container then gets only the keys it reads, mounted under
+`/etc/akto/secrets`, and env vars carry just the paths
+(`AKTO_MONGO_CONN_FILE=/etc/akto/secrets/aktoMongoConn`). The files come from the same
+Secret, `global.keyVault.secretName`, so nothing about how you sync it changes.
+
+- **Image versions matter.** Images that predate `NAME_FILE` support ignore
+  these variables and start without their credentials. Keep the image tags this
+  chart version ships with, or newer.
+- `kibana` and `vllm` (both off by default) do not support it yet and still use env
+  vars.
+- With `global.tls.enabled`, an init container writes the keystore options to an
+  in-memory file loaded through `JDK_JAVA_OPTIONS`, so `global.tls.javaOptsEnvVar`
+  is not used.
+- Most values are read once at startup, so restart the pods after rotating a secret.
+
 ## Auto-wiring
 
 Every cross-service URL is computed by the chart, so there are no follow-up
@@ -527,6 +551,7 @@ component. `helm show values akto/akto-central-setup` prints the annotated file.
 | `nodeSelector` | `{workload: cpu}` | See "Node scheduling" above - verify this label exists on your cluster before installing |
 | `global.keyVault.secretProviderClass` | `akto-keyvault` | The only source of every secret in this chart - no plaintext/existingSecret fallback exists |
 | `global.keyVault.secretName` | `akto-secrets` | Kubernetes Secret your SecretProviderClass syncs into |
+| `global.secrets.mode` | `env` | `file` mounts secrets as files instead of env vars. See "Secrets as files instead of env vars" |
 | `global.mongo.secretKey` | `aktoMongoConn` | Key inside the above Secret; an empty synced value disables nothing - Mongo is always required |
 | `global.elasticsearch.esHostSecretKey` | `esHost` | Key inside the above Secret; sync an empty string to disable ES-backed features. **Ignored when `elasticsearch.enabled=true`** - the chart computes the address itself |
 | `global.elasticsearch.esApiKeySecretKey` | `esApiKey` | Akto's only supported Elasticsearch credential - sent as `Authorization: ApiKey`; basic auth is not supported |

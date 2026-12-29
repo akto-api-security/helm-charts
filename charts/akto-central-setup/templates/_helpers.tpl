@@ -82,6 +82,95 @@ app.kubernetes.io/component: {{ $component }}
 
 {{/*
 ------------------------------------------------------------------------------
+How containers receive secrets (global.secrets.mode).
+
+  env   NAME comes from a secretKeyRef.
+  file  the key is mounted under /etc/akto/secrets and only its path is passed,
+        as NAME_FILE. For clusters whose policy rejects secrets in env vars.
+------------------------------------------------------------------------------
+*/}}
+{{- define "akto-central-setup.secrets.fileMode" -}}
+{{- /* Values kept by "helm upgrade --reuse-values" from an older chart have no global.secrets. */ -}}
+{{- $mode := (.Values.global.secrets).mode | default "env" -}}
+{{- if eq $mode "file" -}}
+true
+{{- else if ne $mode "env" -}}
+{{- fail (printf "global.secrets.mode must be env or file, got %q" $mode) -}}
+{{- end -}}
+{{- end }}
+
+{{- define "akto-central-setup.secrets.path" -}}
+{{- printf "/etc/akto/secrets/%s" . -}}
+{{- end }}
+
+{{/*
+One secret env var. Append true for a key that may be missing.
+Usage: {{ include "akto-central-setup.secrets.env" (list $ctx "NAME" "key") }}
+*/}}
+{{- define "akto-central-setup.secrets.env" -}}
+{{- $ctx := index . 0 -}}
+{{- $name := index . 1 -}}
+{{- $key := index . 2 -}}
+{{- if include "akto-central-setup.secrets.fileMode" $ctx -}}
+- name: {{ $name }}_FILE
+  value: {{ include "akto-central-setup.secrets.path" $key | quote }}
+{{- else -}}
+- name: {{ $name }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ $ctx.Values.global.keyVault.secretName }}
+      key: {{ $key }}
+      {{- if gt (len .) 3 }}
+      optional: true
+      {{- end }}
+{{- end }}
+{{- end }}
+
+{{- define "akto-central-setup.secrets.volumeMount" -}}
+{{- if include "akto-central-setup.secrets.fileMode" . -}}
+- name: akto-secrets
+  mountPath: /etc/akto/secrets
+  readOnly: true
+{{- end }}
+{{- end }}
+
+{{/*
+Only the keys one component reads. A missing required key keeps the pod from
+starting, as a missing secretKeyRef does; a missing optional key is skipped.
+Usage: {{ include "akto-central-setup.secrets.volume" (list $ctx $requiredKeys $optionalKeys) }}
+*/}}
+{{- define "akto-central-setup.secrets.volume" -}}
+{{- $ctx := index . 0 -}}
+{{- $required := index . 1 | uniq -}}
+{{- $optional := index . 2 | uniq -}}
+{{- if include "akto-central-setup.secrets.fileMode" $ctx -}}
+- name: akto-secrets
+  projected:
+    sources:
+    {{- with $required }}
+    - secret:
+        name: {{ $ctx.Values.global.keyVault.secretName }}
+        items:
+        {{- range . }}
+        - key: {{ . }}
+          path: {{ . }}
+        {{- end }}
+    {{- end }}
+    {{- with $optional }}
+    - secret:
+        name: {{ $ctx.Values.global.keyVault.secretName }}
+        optional: true
+        items:
+        {{- range . }}
+        - key: {{ . }}
+          path: {{ . }}
+        {{- end }}
+    {{- end }}
+{{- end }}
+{{- end }}
+
+{{/*
+------------------------------------------------------------------------------
 Shared env blocks. These exist so Mongo/Elasticsearch wiring is written once
 and consumed identically by every component - the old charts each had their
 own copy, which is how they drifted apart.
@@ -98,24 +187,23 @@ into Key Vault, since the chart never sees the plaintext string to rewrite it.
 {{- if and .Values.global.mongo.x509 (not .Values.global.tls.enabled) }}
 {{- fail "global.mongo.x509=true requires global.tls.enabled=true - the client certificate has to be mounted for MONGODB-X509 to work" }}
 {{- end }}
-- name: AKTO_MONGO_CONN
-  {{- include "akto-central-setup.mongoSecretKeyRef" . | nindent 2 }}
+{{ include "akto-central-setup.secrets.env" (list . "AKTO_MONGO_CONN" (include "akto-central-setup.mongoSecretKey" .)) }}
 {{- with .Values.global.mongo.dbNamePrefix }}
 - name: AKTO_DB_NAME_PREFIX
   value: {{ quote . }}
 {{- end }}
 {{- end }}
 
-{{/*
-Just the valueFrom block, reused by threat-backend.yaml for
-AKTO_THREAT_PROTECTION_MONGO_CONN (same underlying secret, different env var
-name).
-*/}}
-{{- define "akto-central-setup.mongoSecretKeyRef" -}}
-valueFrom:
-  secretKeyRef:
-    name: {{ .Values.global.keyVault.secretName }}
-    key: {{ .Values.global.mongo.secretKey | default "aktoMongoConn" }}
+{{- define "akto-central-setup.mongoSecretKey" -}}
+{{- .Values.global.mongo.secretKey | default "aktoMongoConn" -}}
+{{- end }}
+
+{{- define "akto-central-setup.elasticsearch.hostKey" -}}
+{{- .Values.global.elasticsearch.esHostSecretKey | default "esHost" -}}
+{{- end }}
+
+{{- define "akto-central-setup.elasticsearch.apiKeyKey" -}}
+{{- .Values.global.elasticsearch.esApiKeySecretKey | default "esApiKey" -}}
 {{- end }}
 
 {{/*
@@ -136,19 +224,9 @@ Vault - sync an empty string for esHost to disable ES-backed features.
 - name: ES_HOST
   value: {{ include "akto-central-setup.elasticsearch.url" . | quote }}
 {{- else }}
-- name: ES_HOST
-  valueFrom:
-    secretKeyRef:
-      name: {{ .Values.global.keyVault.secretName }}
-      key: {{ .Values.global.elasticsearch.esHostSecretKey | default "esHost" }}
-      optional: true
+{{ include "akto-central-setup.secrets.env" (list . "ES_HOST" (include "akto-central-setup.elasticsearch.hostKey" .) true) }}
 {{- end }}
-- name: ES_API_KEY
-  valueFrom:
-    secretKeyRef:
-      name: {{ .Values.global.keyVault.secretName }}
-      key: {{ .Values.global.elasticsearch.esApiKeySecretKey | default "esApiKey" }}
-      optional: true
+{{ include "akto-central-setup.secrets.env" (list . "ES_API_KEY" (include "akto-central-setup.elasticsearch.apiKeyKey" .) true) }}
 {{- end }}
 
 {{/*
@@ -212,51 +290,71 @@ PKCS12
 {{- end -}}
 {{- end }}
 
+{{- define "akto-central-setup.tls.keystorePasswordKey" -}}
+{{- .Values.global.tls.keystorePasswordKey | default "tlsKeystorePassword" -}}
+{{- end }}
+
+{{- define "akto-central-setup.tls.truststorePasswordKey" -}}
+{{- .Values.global.tls.truststorePasswordKey | default "tlsTruststorePassword" -}}
+{{- end }}
+
 {{/*
 Password env vars, always sourced from Key Vault - kept as their own
 variables so the JVM options string can interpolate them with $(VAR) instead
 of embedding the secret in the manifest.
 */}}
 {{- define "akto-central-setup.tls.passwordEnv" -}}
-{{- $t := .Values.global.tls -}}
-- name: AKTO_TLS_KEYSTORE_PASSWORD
-  valueFrom:
-    secretKeyRef:
-      name: {{ .Values.global.keyVault.secretName }}
-      key: {{ $t.keystorePasswordKey | default "tlsKeystorePassword" }}
-- name: AKTO_TLS_TRUSTSTORE_PASSWORD
-  valueFrom:
-    secretKeyRef:
-      name: {{ .Values.global.keyVault.secretName }}
-      key: {{ $t.truststorePasswordKey | default "tlsTruststorePassword" }}
+{{ include "akto-central-setup.secrets.env" (list . "AKTO_TLS_KEYSTORE_PASSWORD" (include "akto-central-setup.tls.keystorePasswordKey" .)) }}
+{{ include "akto-central-setup.secrets.env" (list . "AKTO_TLS_TRUSTSTORE_PASSWORD" (include "akto-central-setup.tls.truststorePasswordKey" .)) }}
+{{- end }}
+
+{{/*
+The JVM options that activate the stores, one per line. The two password options
+are passed in whole, since each mode supplies them differently.
+*/}}
+{{- define "akto-central-setup.tls.jvmOpts" -}}
+{{- $ctx := index . 0 -}}
+-Djavax.net.ssl.keyStore={{ include "akto-central-setup.tls.keystorePath" $ctx }}
+-Djavax.net.ssl.keyStoreType={{ include "akto-central-setup.tls.storeType" $ctx }}
+{{ index . 1 }}
+-Djavax.net.ssl.trustStore={{ include "akto-central-setup.tls.truststorePath" $ctx }}
+-Djavax.net.ssl.trustStoreType={{ include "akto-central-setup.tls.storeType" $ctx }}
+{{ index . 2 }}
 {{- end }}
 
 {{/*
 Full TLS env block: passwords plus the JVM options that activate them.
+
+In file mode the init container writes the options, passwords included, to a
+java @argfile. Only JDK_JAVA_OPTIONS can load one, so javaOptsEnvVar does not
+apply there.
 */}}
 {{- define "akto-central-setup.tls.env" -}}
 {{- if include "akto-central-setup.tls.enabled" . }}
 {{- $t := .Values.global.tls }}
+{{- if include "akto-central-setup.secrets.fileMode" . }}
+- name: JDK_JAVA_OPTIONS
+  value: "@/etc/akto/tls-jvm/options{{ with $t.extraJavaOpts }} {{ . }}{{ end }}"
+{{- else }}
 {{- include "akto-central-setup.tls.passwordEnv" . }}
 - name: {{ $t.javaOptsEnvVar }}
   value: >-
-    -Djavax.net.ssl.keyStore={{ include "akto-central-setup.tls.keystorePath" . }}
-    -Djavax.net.ssl.keyStoreType={{ include "akto-central-setup.tls.storeType" . }}
-    -Djavax.net.ssl.keyStorePassword=$(AKTO_TLS_KEYSTORE_PASSWORD)
-    -Djavax.net.ssl.trustStore={{ include "akto-central-setup.tls.truststorePath" . }}
-    -Djavax.net.ssl.trustStoreType={{ include "akto-central-setup.tls.storeType" . }}
-    -Djavax.net.ssl.trustStorePassword=$(AKTO_TLS_TRUSTSTORE_PASSWORD)
+    {{- include "akto-central-setup.tls.jvmOpts" (list . "-Djavax.net.ssl.keyStorePassword=$(AKTO_TLS_KEYSTORE_PASSWORD)" "-Djavax.net.ssl.trustStorePassword=$(AKTO_TLS_TRUSTSTORE_PASSWORD)") | nindent 4 }}
     {{- with $t.extraJavaOpts }} {{ . }}{{ end }}
+{{- end }}
 {{- end }}
 {{- end }}
 
 {{/*
 Init container that turns PEM material into a PKCS12 keystore and truststore.
-Only rendered for format: pem.
+Rendered for format: pem, and for every format in file mode, where it also
+writes the JVM options file that carries the store passwords.
 */}}
 {{- define "akto-central-setup.tls.initContainers" -}}
-{{- if and (include "akto-central-setup.tls.enabled" .) (eq .Values.global.tls.format "pem") }}
 {{- $t := .Values.global.tls }}
+{{- $pem := eq $t.format "pem" }}
+{{- $fileMode := include "akto-central-setup.secrets.fileMode" . }}
+{{- if and (include "akto-central-setup.tls.enabled" .) (or $pem $fileMode) }}
 - name: tls-cert-converter
   image: "{{ $t.pem.image.repository }}:{{ $t.pem.image.tag }}"
   imagePullPolicy: {{ $t.pem.image.pullPolicy }}
@@ -264,6 +362,18 @@ Only rendered for format: pem.
   args:
     - |
       set -e
+      {{- if $fileMode }}
+      AKTO_TLS_KEYSTORE_PASSWORD="$(cat "$AKTO_TLS_KEYSTORE_PASSWORD_FILE")"
+      AKTO_TLS_TRUSTSTORE_PASSWORD="$(cat "$AKTO_TLS_TRUSTSTORE_PASSWORD_FILE")"
+
+      # java @argfile: one quoted option per line, with \ and " escaped.
+      escape() { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
+      cat > /etc/akto/tls-jvm/options <<EOF
+      {{- include "akto-central-setup.tls.jvmOpts" (list . `"-Djavax.net.ssl.keyStorePassword=$(escape "$AKTO_TLS_KEYSTORE_PASSWORD")"` `"-Djavax.net.ssl.trustStorePassword=$(escape "$AKTO_TLS_TRUSTSTORE_PASSWORD")"`) | nindent 6 }}
+      EOF
+      chmod {{ $t.storeFileMode }} /etc/akto/tls-jvm/options
+      {{- end }}
+      {{- if $pem }}
       echo "Building PKCS12 stores from PEM material..."
 
       # Client keystore: certificate + private key.
@@ -304,14 +414,22 @@ Only rendered for format: pem.
 
       echo "Wrote keystore.p12 and truststore.p12 to {{ $t.mountPath }}"
       ls -l {{ $t.mountPath }}
+      {{- end }}
   env:
     {{- include "akto-central-setup.tls.passwordEnv" . | nindent 4 }}
   volumeMounts:
+  {{- if $pem }}
   - name: tls-pem
     mountPath: /tls-pem
     readOnly: true
   - name: tls-stores
     mountPath: {{ $t.mountPath }}
+  {{- end }}
+  {{- if $fileMode }}
+  {{- include "akto-central-setup.secrets.volumeMount" . | nindent 2 }}
+  - name: tls-jvm
+    mountPath: /etc/akto/tls-jvm
+  {{- end }}
 {{- end }}
 {{- end }}
 
@@ -329,6 +447,14 @@ component templates never have to reason about which combination is active.
 - name: tls-stores
   mountPath: {{ .Values.global.tls.mountPath }}
   readOnly: {{ ne .Values.global.tls.format "pem" }}
+{{- end }}
+{{- if include "akto-central-setup.secrets.fileMode" . }}
+{{ include "akto-central-setup.secrets.volumeMount" . }}
+{{- if include "akto-central-setup.tls.enabled" . }}
+- name: tls-jvm
+  mountPath: /etc/akto/tls-jvm
+  readOnly: true
+{{- end }}
 {{- end }}
 {{- end }}
 
@@ -354,7 +480,34 @@ component templates never have to reason about which combination is active.
   secret:
     secretName: {{ $t.secretName }}
 {{- end }}
+{{- if include "akto-central-setup.secrets.fileMode" . }}
+# In memory: it holds the store passwords.
+- name: tls-jvm
+  emptyDir:
+    medium: Memory
 {{- end }}
+{{- end }}
+{{- end }}
+
+{{/*
+Secret files for the Akto JVM components. $es: whether the component also uses
+elasticsearchEnv.
+Usage: {{ include "akto-central-setup.jvmSecretVolume" (list $ctx $es) }}
+*/}}
+{{- define "akto-central-setup.jvmSecretVolume" -}}
+{{- $ctx := index . 0 -}}
+{{- $required := list (include "akto-central-setup.mongoSecretKey" $ctx) -}}
+{{- if include "akto-central-setup.tls.enabled" $ctx -}}
+{{- $required = concat $required (list (include "akto-central-setup.tls.keystorePasswordKey" $ctx) (include "akto-central-setup.tls.truststorePasswordKey" $ctx)) -}}
+{{- end -}}
+{{- $optional := list -}}
+{{- if index . 1 -}}
+{{- $optional = append $optional (include "akto-central-setup.elasticsearch.apiKeyKey" $ctx) -}}
+{{- if not $ctx.Values.elasticsearch.enabled -}}
+{{- $optional = append $optional (include "akto-central-setup.elasticsearch.hostKey" $ctx) -}}
+{{- end -}}
+{{- end -}}
+{{- include "akto-central-setup.secrets.volume" (list $ctx $required $optional) -}}
 {{- end }}
 
 {{/*

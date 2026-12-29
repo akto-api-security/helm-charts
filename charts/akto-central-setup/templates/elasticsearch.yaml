@@ -14,6 +14,9 @@
 # HTTP TLS is deliberately OFF - see akto-central-setup.elasticsearch.url in
 # _helpers.tpl for why.
 # =============================================================================
+{{- $fileMode := include "akto-central-setup.secrets.fileMode" . }}
+{{- $passwordKey := .Values.elasticsearch.elasticPasswordKey | default "esElasticPassword" }}
+{{- $password := ternary (printf "$(cat %s)" (include "akto-central-setup.secrets.path" $passwordKey)) "$ELASTIC_PASSWORD" (not (empty $fileMode)) }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -39,6 +42,23 @@ spec:
       serviceAccountName: {{ include "akto-central-setup.serviceAccountName" . }}
       securityContext:
         {{- toYaml .Values.elasticsearch.podSecurityContext | nindent 8 }}
+      {{- if $fileMode }}
+      initContainers:
+      # The image refuses a password file unless its mode is 400 or 600, which a
+      # Secret volume can't give a non-root user (fsGroup adds group read).
+      - name: elastic-password
+        securityContext:
+          {{- toYaml .Values.securityContext | nindent 10 }}
+        image: "{{ .Values.elasticsearch.image.repository }}:{{ .Values.elasticsearch.image.tag }}"
+        imagePullPolicy: {{ .Values.elasticsearch.image.pullPolicy }}
+        command: ["/bin/sh", "-c"]
+        args:
+          - umask 077 && cat {{ include "akto-central-setup.secrets.path" $passwordKey }} > /etc/akto/elastic-password/password
+        volumeMounts:
+          {{- include "akto-central-setup.secrets.volumeMount" . | nindent 8 }}
+        - name: elastic-password
+          mountPath: /etc/akto/elastic-password
+      {{- end }}
       containers:
       - name: elasticsearch
         securityContext:
@@ -59,11 +79,12 @@ spec:
         # it exists so an operator can mint the API key once (chart README), and
         # so Kibana's own account can be set up. Synced from Key Vault like
         # every other secret in this chart.
-        - name: ELASTIC_PASSWORD
-          valueFrom:
-            secretKeyRef:
-              name: {{ .Values.global.keyVault.secretName }}
-              key: {{ .Values.elasticsearch.elasticPasswordKey | default "esElasticPassword" }}
+        {{- if $fileMode }}
+        - name: ELASTIC_PASSWORD_FILE
+          value: /etc/akto/elastic-password/password
+        {{- else }}
+        {{- include "akto-central-setup.secrets.env" (list . "ELASTIC_PASSWORD" $passwordKey) | nindent 8 }}
+        {{- end }}
         {{- with .Values.elasticsearch.extraEnv }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -79,7 +100,7 @@ spec:
             command:
             - sh
             - -c
-            - 'curl -sf -u "elastic:$ELASTIC_PASSWORD" localhost:9200/_cluster/health | grep -qE ''"status":"(green|yellow)"'''
+            - 'curl -sf -u "elastic:{{ $password }}" localhost:9200/_cluster/health | grep -qE ''"status":"(green|yellow)"'''
           periodSeconds: 10
           timeoutSeconds: 5
           failureThreshold: 30
@@ -88,7 +109,7 @@ spec:
             command:
             - sh
             - -c
-            - 'curl -sf -u "elastic:$ELASTIC_PASSWORD" localhost:9200/_cluster/health | grep -qE ''"status":"(green|yellow)"'''
+            - 'curl -sf -u "elastic:{{ $password }}" localhost:9200/_cluster/health | grep -qE ''"status":"(green|yellow)"'''
           periodSeconds: 15
           timeoutSeconds: 5
           failureThreshold: 4
@@ -102,12 +123,23 @@ spec:
           {{- toYaml .Values.elasticsearch.resources | nindent 10 }}
         volumeMounts:
           {{- include "akto-central-setup.keyVault.volumeMounts" . | nindent 8 }}
+        {{- if $fileMode }}
+          {{- include "akto-central-setup.secrets.volumeMount" . | nindent 8 }}
+        - name: elastic-password
+          mountPath: /etc/akto/elastic-password
+        {{- end }}
         {{- if .Values.elasticsearch.persistence.enabled }}
         - name: es-data
           mountPath: /usr/share/elasticsearch/data
         {{- end }}
       volumes:
         {{- include "akto-central-setup.keyVault.volumes" . | nindent 6 }}
+      {{- if $fileMode }}
+        {{- include "akto-central-setup.secrets.volume" (list . (list $passwordKey) list) | nindent 6 }}
+      - name: elastic-password
+        emptyDir:
+          medium: Memory
+      {{- end }}
       {{- if .Values.elasticsearch.persistence.enabled }}
       - name: es-data
         persistentVolumeClaim:

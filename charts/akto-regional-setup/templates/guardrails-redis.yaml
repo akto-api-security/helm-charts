@@ -4,6 +4,13 @@
 # cache. Must stay redis-stack-server (not plain redis/redis): the cache
 # needs the RediSearch module (FT.* commands).
 # =============================================================================
+{{- $passwordKey := include "akto-regional-setup.guardrailsRedis.passwordKey" . }}
+{{- $password := "$(REDIS_PASSWORD)" }}
+{{- $probePassword := "$REDIS_PASSWORD" }}
+{{- if include "akto-regional-setup.secrets.fileMode" . }}
+{{- $password = printf "$(cat %s)" (include "akto-regional-setup.secrets.path" $passwordKey) }}
+{{- $probePassword = $password }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -37,27 +44,25 @@ spec:
         imagePullPolicy: {{ .Values.guardrailsRedis.image.pullPolicy }}
         command: ["/bin/sh", "-c"]
         args:
-          - exec redis-stack-server --appendonly yes --requirepass "$(REDIS_PASSWORD)"
+          - exec redis-stack-server --appendonly yes --requirepass "{{ $password }}"
+        {{- if not (include "akto-regional-setup.secrets.fileMode" .) }}
         env:
-        - name: REDIS_PASSWORD
-          valueFrom:
-            secretKeyRef:
-              name: {{ .Values.global.keyVault.secretName }}
-              key: {{ .Values.guardrailsRedis.passwordKey | default "guardrailsRedisPassword" }}
+        {{- include "akto-regional-setup.secrets.env" (list . "REDIS_PASSWORD" $passwordKey) | nindent 8 }}
+        {{- end }}
         ports:
         - name: redis
           containerPort: 6379
           protocol: TCP
         livenessProbe:
           exec:
-            command: ["sh", "-c", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
+            command: ["sh", "-c", {{ printf "redis-cli -a \"%s\" ping | grep -q PONG" $probePassword | quote }}]
           initialDelaySeconds: 15
           periodSeconds: 15
           timeoutSeconds: 5
           failureThreshold: 5
         readinessProbe:
           exec:
-            command: ["sh", "-c", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
+            command: ["sh", "-c", {{ printf "redis-cli -a \"%s\" ping | grep -q PONG" $probePassword | quote }}]
           initialDelaySeconds: 5
           periodSeconds: 10
           timeoutSeconds: 5
@@ -66,12 +71,14 @@ spec:
           {{- toYaml .Values.guardrailsRedis.resources | nindent 10 }}
         volumeMounts:
           {{- include "akto-regional-setup.keyVault.volumeMounts" . | nindent 8 }}
+          {{- include "akto-regional-setup.secrets.volumeMount" . | nindent 8 }}
         {{- if .Values.guardrailsRedis.persistence.enabled }}
         - name: redis-data
           mountPath: /data
         {{- end }}
       volumes:
         {{- include "akto-regional-setup.keyVault.volumes" . | nindent 6 }}
+        {{- include "akto-regional-setup.secrets.volume" (list . (list $passwordKey) list) | nindent 6 }}
       {{- if .Values.guardrailsRedis.persistence.enabled }}
       - name: redis-data
         persistentVolumeClaim:

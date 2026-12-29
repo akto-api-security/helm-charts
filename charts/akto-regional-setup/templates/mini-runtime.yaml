@@ -97,11 +97,13 @@ spec:
           {{- toYaml .Values.miniRuntime.resources | nindent 10 }}
         volumeMounts:
           {{- include "akto-regional-setup.keyVault.volumeMounts" . | nindent 8 }}
+          {{- include "akto-regional-setup.secrets.volumeMount" . | nindent 8 }}
       {{- if not .Values.miniRuntime.external.enabled }}
       {{- include "akto-regional-setup.kafka.brokerContainer" (list . "mini-runtime" .Values.miniRuntime.kafka .Values.miniRuntime.service.kafkaPort) | nindent 6 }}
       {{- end }}
       volumes:
         {{- include "akto-regional-setup.keyVault.volumes" . | nindent 6 }}
+        {{- include "akto-regional-setup.kafka.clientSecretVolume" (list . .Values.miniRuntime.external list) | nindent 6 }}
       {{- include "akto-regional-setup.scheduling" . | nindent 6 }}
 {{- if not .Values.miniRuntime.external.enabled }}
 ---

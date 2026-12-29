@@ -71,6 +71,29 @@ kubectl get pods -n akto-regional -l app.kubernetes.io/instance=akto-regional-se
 `mini-runtime` and `threat-client` are 2/2 — the second container is each one's
 Kafka broker.
 
+## Secrets as files instead of env vars
+
+Some clusters run an admission policy (Gatekeeper, Kyverno) that rejects
+secrets in environment variables. For those:
+
+```bash
+--set global.secrets.mode=file
+```
+
+Each container then gets only the keys it reads, mounted under
+`/etc/akto/secrets`, and env vars carry just the paths
+(`DATABASE_ABSTRACTOR_SERVICE_TOKEN_FILE=/etc/akto/secrets/databaseAbstractorToken`). The files come from the same
+Secret, `global.keyVault.secretName`, so nothing about how you sync it changes.
+
+- **Image versions matter.** Images that predate `NAME_FILE` support ignore
+  these variables and start without their credentials. Keep the image tags this
+  chart version ships with, or newer.
+- `lambda-egress-proxy` (off by default) does not support it yet and still uses an
+  env var.
+- A token pushed to `threat-client` from the dashboard has no effect: the mounted
+  file wins.
+- Most values are read once at startup, so restart the pods after rotating a secret.
+
 ## Auto-wiring
 
 Everything below is computed by the chart. These are exactly the `--set` flags
@@ -264,6 +287,7 @@ match, or clear it, before installing:
 | `global.keyVault.enabled` | `true` | Mounts the secrets-store CSI volume. Set `false` to skip it and supply `global.keyVault.secretName` as a Secret you create yourself |
 | `global.keyVault.secretProviderClass` | `akto-keyvault` | The SecretProviderClass the CSI volume mounts; ignored when `global.keyVault.enabled=false` |
 | `central.databaseAbstractorTokenKey` | `databaseAbstractorToken` | Key inside the synced Secret |
+| `global.secrets.mode` | `env` | `file` mounts secrets as files instead of env vars. See "Secrets as files instead of env vars" |
 | `global.accountName` / `configName` | `Helios` / `staging` | |
 | `global.aktoLogLevel` | `INFO` | Applied to every component |
 | `miniRuntime.enabled` | `true` | Hosts the traffic Kafka bus |
