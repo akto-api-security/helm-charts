@@ -152,36 +152,111 @@ secretKeyRef does not care what wrote that Secret.
 {{- end }}
 
 {{/*
-Just the valueFrom block for the central database-abstractor token, reused
-wherever the env var name differs (threat-client also authenticates to the
-threat backend with the same token, under a different env var name).
+------------------------------------------------------------------------------
+How containers receive secrets (global.secrets.mode).
+
+  env   NAME comes from a secretKeyRef.
+  file  the key is mounted under /etc/akto/secrets and only its path is passed,
+        as NAME_FILE. For clusters whose policy rejects secrets in env vars.
+------------------------------------------------------------------------------
 */}}
-{{- define "akto-regional-setup.central.tokenSecretKeyRef" -}}
-valueFrom:
-  secretKeyRef:
-    name: {{ .Values.global.keyVault.secretName }}
-    key: {{ .Values.central.databaseAbstractorTokenKey | default "databaseAbstractorToken" }}
+{{- define "akto-regional-setup.secrets.fileMode" -}}
+{{- /* Values kept by "helm upgrade --reuse-values" from an older chart have no global.secrets. */ -}}
+{{- $mode := (.Values.global.secrets).mode | default "env" -}}
+{{- if eq $mode "file" -}}
+true
+{{- else if ne $mode "env" -}}
+{{- fail (printf "global.secrets.mode must be env or file, got %q" $mode) -}}
+{{- end -}}
+{{- end }}
+
+{{- define "akto-regional-setup.secrets.path" -}}
+{{- printf "/etc/akto/secrets/%s" . -}}
 {{- end }}
 
 {{/*
-DATABASE_ABSTRACTOR_SERVICE_TOKEN, always via secretKeyRef so the token never
-appears in a Deployment spec.
+One secret env var. Append true for a key that may be missing.
+Usage: {{ include "akto-regional-setup.secrets.env" (list $ctx "NAME" "key") }}
 */}}
+{{- define "akto-regional-setup.secrets.env" -}}
+{{- $ctx := index . 0 -}}
+{{- $name := index . 1 -}}
+{{- $key := index . 2 -}}
+{{- if include "akto-regional-setup.secrets.fileMode" $ctx -}}
+- name: {{ $name }}_FILE
+  value: {{ include "akto-regional-setup.secrets.path" $key | quote }}
+{{- else -}}
+- name: {{ $name }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ $ctx.Values.global.keyVault.secretName }}
+      key: {{ $key }}
+      {{- if gt (len .) 3 }}
+      optional: true
+      {{- end }}
+{{- end }}
+{{- end }}
+
+{{- define "akto-regional-setup.secrets.volumeMount" -}}
+{{- if include "akto-regional-setup.secrets.fileMode" . -}}
+- name: akto-secrets
+  mountPath: /etc/akto/secrets
+  readOnly: true
+{{- end }}
+{{- end }}
+
+{{/*
+Only the keys one component reads. A missing required key keeps the pod from
+starting, as a missing secretKeyRef does; a missing optional key is skipped.
+Usage: {{ include "akto-regional-setup.secrets.volume" (list $ctx $requiredKeys $optionalKeys) }}
+*/}}
+{{- define "akto-regional-setup.secrets.volume" -}}
+{{- $ctx := index . 0 -}}
+{{- $required := index . 1 | uniq -}}
+{{- $optional := index . 2 | uniq -}}
+{{- if include "akto-regional-setup.secrets.fileMode" $ctx -}}
+- name: akto-secrets
+  projected:
+    sources:
+    {{- with $required }}
+    - secret:
+        name: {{ $ctx.Values.global.keyVault.secretName }}
+        items:
+        {{- range . }}
+        - key: {{ . }}
+          path: {{ . }}
+        {{- end }}
+    {{- end }}
+    {{- with $optional }}
+    - secret:
+        name: {{ $ctx.Values.global.keyVault.secretName }}
+        optional: true
+        items:
+        {{- range . }}
+        - key: {{ . }}
+          path: {{ . }}
+        {{- end }}
+    {{- end }}
+{{- end }}
+{{- end }}
+
+{{- define "akto-regional-setup.central.tokenKey" -}}
+{{- .Values.central.databaseAbstractorTokenKey | default "databaseAbstractorToken" -}}
+{{- end }}
+
 {{- define "akto-regional-setup.central.tokenEnv" -}}
-- name: DATABASE_ABSTRACTOR_SERVICE_TOKEN
-  {{- include "akto-regional-setup.central.tokenSecretKeyRef" . | nindent 2 }}
+{{- include "akto-regional-setup.secrets.env" (list . "DATABASE_ABSTRACTOR_SERVICE_TOKEN" (include "akto-regional-setup.central.tokenKey" .)) -}}
 {{- end }}
 
 {{/*
 AKTO_DI_REVOKED_TOKENS - optional, so it's fine to leave unsynced.
 */}}
+{{- define "akto-regional-setup.dataIngestion.revokedTokensKey" -}}
+{{- .Values.dataIngestion.env.revokedTokensKey | default "diRevokedTokens" -}}
+{{- end }}
+
 {{- define "akto-regional-setup.dataIngestion.revokedTokensEnv" -}}
-- name: AKTO_DI_REVOKED_TOKENS
-  valueFrom:
-    secretKeyRef:
-      name: {{ .Values.global.keyVault.secretName }}
-      key: {{ .Values.dataIngestion.env.revokedTokensKey | default "diRevokedTokens" }}
-      optional: true
+{{- include "akto-regional-setup.secrets.env" (list . "AKTO_DI_REVOKED_TOKENS" (include "akto-regional-setup.dataIngestion.revokedTokensKey" .) true) -}}
 {{- end }}
 
 {{/*
@@ -189,6 +264,14 @@ Bundled Redis Service address (host:port only, no scheme/credentials).
 */}}
 {{- define "akto-regional-setup.guardrailsRedis.host" -}}
 {{- printf "%s:%v" (include "akto-regional-setup.svcHost" (list . "guardrails-redis")) .Values.guardrailsRedis.service.port -}}
+{{- end }}
+
+{{- define "akto-regional-setup.guardrailsRedis.passwordKey" -}}
+{{- .Values.guardrailsRedis.passwordKey | default "guardrailsRedisPassword" -}}
+{{- end }}
+
+{{- define "akto-regional-setup.guardrailsService.redisUrlKey" -}}
+{{- .Values.guardrailsService.env.redisUrlKey | default "guardrailsRedisUrl" -}}
 {{- end }}
 
 {{/*
@@ -207,33 +290,43 @@ REDIS_URL for the guardrails semantic cache.
   EXTERNAL Redis from Key Vault instead. Optional - an unsynced/missing key
   leaves REDIS_URL unset entirely, same as today's "leave it blank" behavior
   (cache stays off, fail-open).
+
+With global.secrets.mode=file nothing can be composed from a secret here, so
+the bundled Redis URL carries no password and guardrails-service adds it itself
+from REDIS_PASSWORD_FILE.
 */}}
 {{- define "akto-regional-setup.guardrailsService.redisEnv" -}}
 {{- if .Values.guardrailsRedis.enabled }}
-- name: GUARDRAILS_REDIS_PASSWORD
-  valueFrom:
-    secretKeyRef:
-      name: {{ .Values.global.keyVault.secretName }}
-      key: {{ .Values.guardrailsRedis.passwordKey | default "guardrailsRedisPassword" }}
+{{- if include "akto-regional-setup.secrets.fileMode" . }}
+{{ include "akto-regional-setup.secrets.env" (list . "REDIS_PASSWORD" (include "akto-regional-setup.guardrailsRedis.passwordKey" .)) }}
+- name: REDIS_URL
+  value: {{ printf "redis://%s" (include "akto-regional-setup.guardrailsRedis.host" .) | quote }}
+{{- else }}
+{{ include "akto-regional-setup.secrets.env" (list . "GUARDRAILS_REDIS_PASSWORD" (include "akto-regional-setup.guardrailsRedis.passwordKey" .)) }}
 - name: REDIS_URL
   value: {{ printf "redis://:$(GUARDRAILS_REDIS_PASSWORD)@%s" (include "akto-regional-setup.guardrailsRedis.host" .) | quote }}
-{{- else }}
-- name: REDIS_URL
-  valueFrom:
-    secretKeyRef:
-      name: {{ .Values.global.keyVault.secretName }}
-      key: {{ .Values.guardrailsService.env.redisUrlKey | default "guardrailsRedisUrl" }}
-      optional: true
 {{- end }}
+{{- else }}
+{{ include "akto-regional-setup.secrets.env" (list . "REDIS_URL" (include "akto-regional-setup.guardrailsService.redisUrlKey" .) true) }}
+{{- end }}
+{{- end }}
+
+{{- define "akto-regional-setup.guardrailsService.secretVolume" -}}
+{{- $token := include "akto-regional-setup.central.tokenKey" . -}}
+{{- if .Values.guardrailsRedis.enabled -}}
+{{- include "akto-regional-setup.secrets.volume" (list . (list $token (include "akto-regional-setup.guardrailsRedis.passwordKey" .)) list) -}}
+{{- else -}}
+{{- include "akto-regional-setup.secrets.volume" (list . (list $token) (list (include "akto-regional-setup.guardrailsService.redisUrlKey" .))) -}}
+{{- end -}}
 {{- end }}
 
 {{/*
 Agent-guard's model-provider credentials - the actual secret material only
 (API keys, service-account key JSON). Every key is optional: fill in only the
 provider(s) you actually use by syncing that key into Key Vault, leave the
-rest unsynced. (env var name, Key Vault key name) pairs.
+rest unsynced. (env var name, Key Vault key name) pairs, as JSON.
 */}}
-{{- define "akto-regional-setup.agentGuard.secretEnv" -}}
+{{- define "akto-regional-setup.agentGuard.secretPairs" -}}
 {{- $pairs := list
   (list "VERTEX_AI_SA_KEY_JSON" "vertexAiSaKeyJson")
   (list "QWEN3GUARD_SA_KEY_JSON" "qwen3guardSaKeyJson")
@@ -248,14 +341,21 @@ rest unsynced. (env var name, Key Vault key name) pairs.
   (list "GEMMA_VLLM_KEY" "gemmaVllmKey")
   (list "GEMMA_26B_VLLM_KEY" "gemma26bVllmKey")
 -}}
-{{- range $pairs }}
-- name: {{ index . 0 }}
-  valueFrom:
-    secretKeyRef:
-      name: {{ $.Values.global.keyVault.secretName }}
-      key: {{ index . 1 }}
-      optional: true
+{{- toJson $pairs -}}
 {{- end }}
+
+{{- define "akto-regional-setup.agentGuard.secretEnv" -}}
+{{- range include "akto-regional-setup.agentGuard.secretPairs" . | fromJsonArray }}
+{{ include "akto-regional-setup.secrets.env" (list $ (index . 0) (index . 1) true) }}
+{{- end }}
+{{- end }}
+
+{{- define "akto-regional-setup.agentGuard.secretVolume" -}}
+{{- $keys := list -}}
+{{- range include "akto-regional-setup.agentGuard.secretPairs" . | fromJsonArray -}}
+{{- $keys = append $keys (index . 1) -}}
+{{- end -}}
+{{- include "akto-regional-setup.secrets.volume" (list . (list (include "akto-regional-setup.central.tokenKey" .)) $keys) -}}
 {{- end }}
 
 {{/*

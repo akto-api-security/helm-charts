@@ -124,8 +124,7 @@ spec:
           value: {{ quote .Values.threatBackend.env.healthDeepThresholdMs }}
         {{- include "akto-central-setup.mongoEnv" . | nindent 8 }}
         # The threat backend keeps its own data in the same Mongo instance.
-        - name: AKTO_THREAT_PROTECTION_MONGO_CONN
-          {{- include "akto-central-setup.mongoSecretKeyRef" . | nindent 10 }}
+        {{- include "akto-central-setup.secrets.env" (list . "AKTO_THREAT_PROTECTION_MONGO_CONN" (include "akto-central-setup.mongoSecretKey" .)) | nindent 8 }}
         {{- include "akto-central-setup.tls.env" . | nindent 8 }}
         resources:
           {{- toYaml .Values.threatBackend.resources | nindent 10 }}
@@ -136,6 +135,7 @@ spec:
       {{- with (include "akto-central-setup.volumes" .) }}
       volumes:
         {{- . | nindent 6 }}
+        {{- include "akto-central-setup.jvmSecretVolume" (list $ false) | nindent 6 }}
       {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:

@@ -82,8 +82,10 @@ spec:
           {{- toYaml .Values.dataIngestion.resources | nindent 10 }}
         volumeMounts:
           {{- include "akto-regional-setup.keyVault.volumeMounts" . | nindent 8 }}
+          {{- include "akto-regional-setup.secrets.volumeMount" . | nindent 8 }}
       volumes:
         {{- include "akto-regional-setup.keyVault.volumes" . | nindent 6 }}
+        {{- include "akto-regional-setup.kafka.clientSecretVolume" (list . .Values.miniRuntime.external (list (include "akto-regional-setup.dataIngestion.revokedTokensKey" .))) | nindent 6 }}
       {{- include "akto-regional-setup.scheduling" . | nindent 6 }}
 ---
 apiVersion: v1

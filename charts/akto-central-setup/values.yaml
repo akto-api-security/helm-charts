@@ -56,6 +56,17 @@ global:
     secretName: akto-secrets
 
   # ---------------------------------------------------------------------------
+  # How containers receive the secrets above.
+  #   env   env vars filled from a secretKeyRef.
+  #   file  files under /etc/akto/secrets, with only their paths in env vars
+  #         (NAME_FILE). For clusters whose policy rejects secrets in env vars.
+  #         Needs image versions that read NAME_FILE - see the chart README.
+  # kibana and vllm do not support file mode yet and keep using env vars.
+  # ---------------------------------------------------------------------------
+  secrets:
+    mode: env
+
+  # ---------------------------------------------------------------------------
   # Certificate-based auth (x509 / mutual TLS) to Mongo and Elasticsearch.
   # ---------------------------------------------------------------------------
   # All three components are JVM services whose Mongo driver and HTTP client

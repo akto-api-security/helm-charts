@@ -177,6 +177,7 @@ spec:
       {{- with (include "akto-central-setup.volumes" .) }}
       volumes:
         {{- . | nindent 6 }}
+        {{- include "akto-central-setup.jvmSecretVolume" (list $ true) | nindent 6 }}
       {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
@@ -250,6 +251,7 @@ spec:
       {{- with (include "akto-central-setup.volumes" .) }}
       volumes:
         {{- . | nindent 6 }}
+        {{- include "akto-central-setup.jvmSecretVolume" (list $ true) | nindent 6 }}
       {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
@@ -327,6 +329,7 @@ spec:
       {{- with (include "akto-central-setup.volumes" $) }}
       volumes:
         {{- . | nindent 6 }}
+        {{- include "akto-central-setup.jvmSecretVolume" (list $ true) | nindent 6 }}
       {{- end }}
       {{- with $.Values.nodeSelector }}
       nodeSelector:

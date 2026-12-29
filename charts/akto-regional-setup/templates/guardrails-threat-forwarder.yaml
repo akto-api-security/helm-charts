@@ -70,18 +70,19 @@ spec:
         - name: DATABASE_ABSTRACTOR_SERVICE_URL
           value: {{ include "akto-regional-setup.central.databaseAbstractorUrl" . | quote }}
         {{- include "akto-regional-setup.central.tokenEnv" . | nindent 8 }}
-        - name: AKTO_THREAT_PROTECTION_BACKEND_TOKEN
-          {{- include "akto-regional-setup.central.tokenSecretKeyRef" . | nindent 10 }}
+        {{- include "akto-regional-setup.secrets.env" (list . "AKTO_THREAT_PROTECTION_BACKEND_TOKEN" (include "akto-regional-setup.central.tokenKey" .)) | nindent 8 }}
         {{- include "akto-regional-setup.kafka.clientSaslEnv" (list . .Values.threatClient.external) | nindent 8 }}
         resources:
           {{- toYaml .Values.guardrailsThreatBuffer.resources | nindent 10 }}
         volumeMounts:
           {{- include "akto-regional-setup.keyVault.volumeMounts" . | nindent 8 }}
+          {{- include "akto-regional-setup.secrets.volumeMount" . | nindent 8 }}
       {{- if not .Values.guardrailsThreatBuffer.kafkaBrokerUrl }}
       {{- include "akto-regional-setup.kafka.brokerContainer" (list . "guardrails-threat-forwarder" (dict "image" .Values.guardrailsThreatBuffer.kafka.image "clusterId" .Values.guardrailsThreatBuffer.kafka.clusterId "createTopics" (printf "%s:%v:1" .Values.guardrailsThreatBuffer.kafkaTopic .Values.guardrailsThreatBuffer.kafka.topicPartitions) "logRetentionHours" .Values.guardrailsThreatBuffer.kafka.logRetentionHours "resources" .Values.guardrailsThreatBuffer.kafka.resources) .Values.guardrailsThreatBuffer.service.kafkaPort) | nindent 6 }}
       {{- end }}
       volumes:
         {{- include "akto-regional-setup.keyVault.volumes" . | nindent 6 }}
+        {{- include "akto-regional-setup.kafka.clientSecretVolume" (list . .Values.threatClient.external list) | nindent 6 }}
       {{- include "akto-regional-setup.scheduling" . | nindent 6 }}
 {{- if not .Values.guardrailsThreatBuffer.kafkaBrokerUrl }}
 ---

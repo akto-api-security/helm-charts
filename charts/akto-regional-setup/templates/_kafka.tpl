@@ -106,18 +106,26 @@ Usage: {{ include "akto-regional-setup.kafka.clientSaslEnv" (list $ctx $ctx.Valu
 - name: AKTO_KAFKA_SECURITY_PROTOCOL
   value: {{ quote $ext.securityProtocol }}
 {{- range $envName := list "KAFKA_USERNAME" "AKTO_KAFKA_USERNAME" }}
-- name: {{ $envName }}
-  valueFrom:
-    secretKeyRef:
-      name: {{ $ctx.Values.global.keyVault.secretName }}
-      key: {{ $ext.usernameKey }}
+{{ include "akto-regional-setup.secrets.env" (list $ctx $envName $ext.usernameKey) }}
 {{- end }}
 {{- range $envName := list "KAFKA_PASSWORD" "AKTO_KAFKA_PASSWORD" }}
-- name: {{ $envName }}
-  valueFrom:
-    secretKeyRef:
-      name: {{ $ctx.Values.global.keyVault.secretName }}
-      key: {{ $ext.passwordKey }}
+{{ include "akto-regional-setup.secrets.env" (list $ctx $envName $ext.passwordKey) }}
 {{- end }}
 {{- end }}
+{{- end }}
+
+{{/*
+Secret files for a component that uses the central token and, when configured,
+clientSaslEnv. The last argument lists the component's optional keys.
+
+Usage: {{ include "akto-regional-setup.kafka.clientSecretVolume" (list $ctx $ctx.Values.miniRuntime.external list) }}
+*/}}
+{{- define "akto-regional-setup.kafka.clientSecretVolume" -}}
+{{- $ctx := index . 0 -}}
+{{- $ext := index . 1 -}}
+{{- $required := list (include "akto-regional-setup.central.tokenKey" $ctx) -}}
+{{- if and $ext.enabled $ext.saslEnabled -}}
+{{- $required = concat $required (list $ext.usernameKey $ext.passwordKey) -}}
+{{- end -}}
+{{- include "akto-regional-setup.secrets.volume" (list $ctx $required (index . 2)) -}}
 {{- end }}
