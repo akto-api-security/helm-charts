@@ -68,6 +68,8 @@ spec:
                   fieldPath: metadata.name
             - name: HOST_PROC
               value: {{ .Values.env.HOST_PROC | quote }}
+            - name: AKTO_LOG_LEVEL
+              value: {{ dig "AKTO_LOG_LEVEL" "WARN" .Values.env | quote }}
           {{- with .Values.securityContext }}
           securityContext:
             {{- toYaml . | nindent 12 }}

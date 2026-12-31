@@ -16,6 +16,7 @@ Values
 - namespace: Namespace to deploy into.
 - image.repository, image.tag, image.pullPolicy
 - env.*: Environment variables for the agent.
+- env.ENABLE_LOGS: Set to `"false"` to stop writing collector logs to stdout/stderr. Default is `"true"`.
 - hostNetwork, dnsPolicy
 - tolerations, nodeSelector, affinity
 

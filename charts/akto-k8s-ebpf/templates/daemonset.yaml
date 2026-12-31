@@ -55,6 +55,8 @@ spec:
             value: {{ .Values.env.AKTO_K8_METADATA_CAPTURE | quote }}
           - name: AKTO_THREAT_ENABLED
             value: {{ .Values.env.AKTO_THREAT_ENABLED | quote }}
+          - name: AKTO_LOG_LEVEL
+            value: {{ dig "AKTO_LOG_LEVEL" "WARN" .Values.env | quote }}
           - name: NODE_NAME
             valueFrom:
               fieldRef:

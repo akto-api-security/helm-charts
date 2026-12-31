@@ -68,6 +68,7 @@ env:
   AKTO_TRAFFIC_BATCH_SIZE: "100"
   AKTO_KAFKA_BROKER_MAL: "akto-mini-runtime-mini-runtime.default.svc.cluster.local:9092"
   HOST_PROC: "/host/proc"
+  AKTO_LOG_LEVEL: "WARN"
 
 # Container securityContext (mirror-api-logging). Matches openshift-local-deployments/daemonset.yaml.
 securityContext:
