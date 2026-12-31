@@ -22,6 +22,7 @@ env:
   AKTO_KAFKA_BROKER_MAL: "akto-mini-runtime-mini-runtime:9092"
   AKTO_K8_METADATA_CAPTURE: "true"
   AKTO_THREAT_ENABLED: "true"
+  AKTO_LOG_LEVEL: "WARN"
 
 miniRuntimeServiceName: ""
 miniRuntimeReleaseName: "akto-mini-runtime"

@@ -20,6 +20,7 @@ env:
   KAFKA_USERNAME: ""
   KAFKA_PASSWORD: ""
   AKTO_THREAT_ENABLED: false
+  ENABLE_LOGS: "true"
 
 resources: {}
 

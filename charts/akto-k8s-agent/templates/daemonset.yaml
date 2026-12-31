@@ -58,6 +58,8 @@ spec:
               value: {{ .Values.env.KAFKA_PASSWORD | quote }}
             - name: AKTO_THREAT_ENABLED
               value: {{ .Values.env.AKTO_THREAT_ENABLED | quote }}
+            - name: ENABLE_LOGS
+              value: {{ dig "ENABLE_LOGS" "true" .Values.env | quote }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
 {{- end }}
